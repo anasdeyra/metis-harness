@@ -63,6 +63,10 @@ or empty status means `approved` (`computeApprovalState`).
 - Reservation cancelled (status `3`) → approval stops; pending jobs are
   deleted and approvers get a cancellation email.
 - Missing approval config on the traveler profile → the API throws.
+- OBT shopping without traveler (MET2-3164): the order carries `noPolicy: true`
+  and the booking user's company has `obt_no_traveler_status` on → no approval
+  jobs, dossier marked `no_policy`. The marker alone is ignored (warning logged,
+  normal approval) when the flag is off. See [OBT mode](../concepts/obt-mode.md).
 
 ## Open questions ⚠️
 - Does a pending or rejected approval **block issuance**, or only notify? Not

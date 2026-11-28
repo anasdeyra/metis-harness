@@ -61,6 +61,9 @@ Notifications and become `notification` rows. Types
   repriced**.
 - The confirmation step must never be re-submittable (no duplicate bookings).
 - Only one exchange may run per order at a time (`pnr.exchangeInProgressAt`).
+- Classic AMADEUS, pre-issuance flight change = rebook + reprice + new TST + End
+  Transaction, one flight at a time, quote shown before the commit; no MCTO (no
+  new document). A PNR with a ticket (`FA` element) is refused.
 
 ## Distinctions
 - Booking status (`pnr.status`) ≠ approval state (`approvalState`) ≠ booking

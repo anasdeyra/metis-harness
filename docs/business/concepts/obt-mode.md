@@ -66,8 +66,35 @@ mode or toggle, but neither means a different product.
 - **Client users cannot perform agent accounting actions.** For example, PNR
   conversion is refused for a client (SBT) token —
   `api-aerial/src/utils/pnrConversionAccess.utils.js:8`.
+- **Corporate logo on documents (MET2-3163).** Itinerary and ticket PDFs of
+  every service carry the company logo instead of the agency logo only when a
+  **client user logs in** (`TRAVELER_OBT`), `legal_person.use_corporate_logo_on_documents`
+  is on and the company has a `logo_path`. Otherwise the agency logo. Agents
+  always get the agency logo, in `AGENT_ON` too. Only the user's own company
+  counts (no inheritance from a parent or GIE). Anchors:
+  `api-dashboard/src/utils/documentLogo.utils.js`,
+  `GET /api/legal_person/document-logo`,
+  `front-reservation/app/services/documentLogo.service.ts`.
 - SBT dossiers trigger the [approbation flow](../workflows/approbation-flow.md).
   A flight added in OFF to an ON dossier does not (MET2-2980).
+- **OBT shopping without traveler (MET2-3164, air only).** When the company's
+  `travel_configuration.obt_no_traveler_status` is on (off by default, toggled
+  in the front-dashboard SBT screen) and a **client user** is logged in
+  (`TRAVELER_OBT`), the OBT can search flights without choosing a traveler.
+  No **air** travel policy applies, neither at shopping nor at /order; the
+  OBT's hotel, rail and car policies are unchanged. Shopping sends the
+  company's corporate codes (`legal.tarif`), and the order is booked with
+  those same codes, never the traveler's own. The traveler is typed at /order
+  and created there, attached to the OBT's company, **without a role**: they
+  cannot log in until a manager assigns one. The OBT may instead pick an
+  existing profile at /order (e.g. after the "traveler already exists"
+  warning); that profile keeps its company and its identity fields stay
+  under the OBT's usual edit rights. Free entry of name, gender, birth date,
+  contact and APIS applies only to the traveler the OBT is creating. The order carries
+  `noPolicy: true`; api-aerial honours it only if it re-reads the flag as on
+  (via the OBT's role configuration), then skips the approbation and marks
+  the dossier `no_policy`. Anchors: `front-reservation/app/utils/sbt/obtNoTraveler.ts`,
+  `api-aerial/src/utils/noPolicy.utils.js`.
 - Booking-access rules differ between TA and SBT paths. Check
   `booking-access.global.ts` before assuming a guard applies to both.
 - LCC handling has SBT-specific APIS/TTL rules (`lccAirlines.config.ts`).
