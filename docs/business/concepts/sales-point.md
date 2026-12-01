@@ -41,6 +41,9 @@ belong to exactly one sales point.
 | `Sabre-iPCC` / `PCC` / `Sabre-EPR` / `Sabre-password` | Sabre credentials |
 | `EK-PCC` / `EK-AGT` / `EK-PWD`, `BA-key` | Airline-direct credentials |
 | `NDC-routing-priority` / `NDC-routing-fallback` | NDC router opt-in, see [provider-ora.md](provider-ora.md) |
+| `TPP Client ID` / `TPP Client Secret` | TPP virtual-card credentials, see [virtual-card.md](virtual-card.md) |
+| `BNP Client ID` / `BNP Client Secret` / `BNP Compte carte` | BNP virtual-card credentials (secret encrypted at rest) and the agency's BNP card account reference, see [virtual-card.md](virtual-card.md) |
+| `Amadeus-3ds-exempt` | NDC[X] card payment allowed without 3-D Secure (MO channel); without it, card and virtual cards are blocked on NDC[X] |
 
 - **Currency**: resolved once from the sales point before shopping dispatch
   (`resolveAgencyCurrency`, MET2-2199) and propagated to every provider.
