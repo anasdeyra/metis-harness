@@ -120,6 +120,8 @@ Repositories
                         cut from origin/development (or --base=<ref>, e.g. a
                         local branch to stack on), a fresh npm install in each,
                         and symlinks to docs, .agents, CLAUDE.md...
+  worktree list         List every ../metis-wt-* directory with the branch of each
+                        repo in it (* = uncommitted changes).
   worktree rm <branch> [repo...] [--dry-run]
                         Remove that directory's worktrees and symlinks. Repos
                         with uncommitted changes are kept. Branches are kept.
@@ -570,7 +572,10 @@ install_deps() {
 cmd_worktree() {
   local branch dir repo entry failed=0
   local repos=()
-  if [[ ${1:-} == rm ]]; then shift; cmd_worktree_rm "$@"; return; fi
+  case ${1:-} in
+    rm)   shift; cmd_worktree_rm "$@"; return ;;
+    list) shift; cmd_worktree_list "$@"; return ;;
+  esac
   parse_flags "--dry-run --base" "$@"
   (( ${#ARGS[@]} >= 1 )) || die "Usage: ./metis worktree <branch> [repo...] [--base=<ref>] [--dry-run]"
   branch=${ARGS[0]}
@@ -612,6 +617,26 @@ cmd_worktree() {
     die "$failed step(s) failed, $dir is incomplete"
   fi
   ok "Worktree ready: $dir"
+}
+
+# worktree list: every ../metis-wt-* directory with the branch of each repo
+# worktree in it ("*" = uncommitted changes to tracked files).
+cmd_worktree_list() {
+  local dir repo mark found=0
+  parse_flags "" "$@"
+  (( ${#ARGS[@]} == 0 )) || die "'worktree list' takes no arguments (see ./metis help)"
+  for dir in "$(dirname "$ROOT")"/metis-wt-*/; do
+    [[ -d $dir ]] || continue
+    found=1
+    printf '%s\n' "$(basename "$dir")"
+    for repo in "$dir"*/; do
+      [[ -f $repo.git ]] || continue   # a linked worktree has a .git file, a clone a directory
+      mark=''
+      if [[ -n $(git -C "$repo" status --porcelain --untracked-files=no) ]]; then mark=' *'; fi
+      printf '  %-20s %s%s\n' "$(basename "$repo")" "$(git_branch "$repo")" "$mark"
+    done
+  done
+  if (( ! found )); then info "No worktrees (create one with: ./metis worktree <branch>)"; fi
 }
 
 # worktree rm <branch> [repo...]: removes the repo worktrees (refused by git
