@@ -1,81 +1,46 @@
 ---
-description: Comprehensive end-to-end workflow for an AI agent to set up, solve, commit, and push a Linear issue using isolated worktrees.
+description: End-to-end workflow for an AI agent to take a Linear issue from the backlog to pushed branches with draft MRs, using isolated worktrees.
 ---
 
 # Solve Linear Task (End-to-End Workflow)
 
-This workflow defines the complete lifecycle for taking a Linear issue from the backlog to a pushed branch, ensuring isolated environments and minimal repository clutter.
+When asked to "solve" or "work on" a Linear issue, follow these steps in order. The workspace rules and the report format live in `CLAUDE.md`; this file only sequences them.
 
-When asked to "solve" or "work on" a Linear issue, follow these exact steps sequentially.
+## 1. Load the issue
 
-## 1. Prepare Workspace
+Read the issue with the Linear tools (`get_issue`, then `list_comments`). Note the title, description, acceptance criteria and the issue's `branchName`.
 
-Generate the isolated worktrees for all Metis repositories based on the issue ID.
+## 2. Create the worktrees
 
-// turbo
+From the Metis root:
+
 ```bash
-# Must be executed from the Metis root directory
-node scripts/setup_linear_worktree.js <issue-id>
+./metis worktree <branchName> [repo...]   # no repos = those in repos.yaml
 ```
 
-Wait for this script to complete successfully. It will create `worktrees/<issue-id>/` containing the repositories and `issue.json`.
+This creates `../metis-wt-<branchName>/` with a worktree per repo on a new branch from `origin/development` and a fresh `npm ci` in each. Use `--base=<ref>` to stack on another branch. Run `./metis help` for details.
 
-## 2. Load Issue Context
+## 3. Solve the issue
 
-Read the dumped issue details to understand the requirements and the branch name.
+All edits, commands and tests happen inside `../metis-wt-<branchName>/<repo>/`, never in the main checkout. Commit often, in small descriptive commits:
 
-```javascript
-// Internal Agent Action: View File
-// View the contents of: worktrees/<issue-id>/issue.json
-```
-Review the title, description, and any acceptance criteria provided in the JSON file.
-
-## 3. Solve the Issue
-
-Implement the required changes. **Crucial Rule:** All file edits and script executions (like `npm run dev` or tests) must happen *exclusively* within `worktrees/<issue-id>/<target-repo>/`. Do not touch the root repositories.
-
-> [!NOTE]
-> do not npm install or npm install a packaged
-
-### Committing Work
-
-Prefer **frequent, small, and descriptive commits** as you make progress.
-For each sub-project you modify:
-
-// turbo
 ```bash
-cd worktrees/<issue-id>/<target-repo>
-git add .
-git commit -m "feat(<component>): <descriptive message of what was solved>"
+git add <files>
+git commit -m "feat(<component>): <what was solved>"
 ```
 
-## 4. Prune Unchanged Worktrees
+## 4. Push and open draft MRs
 
-Before pushing, clean up any repositories that were generated but not modified. This guarantees that only the code you actually worked on is submitted.
+For each repo you changed (skip the untouched ones):
 
-// turbo
 ```bash
-# Return to Metis root
-cd ../../.. 
-node scripts/prune_unchanged_worktrees.js <issue-id>
+git push -u origin <branchName>        # never --force
+glab mr create --draft --target-branch development \
+  --title "<issue-id>: <title>" --description "<report>" --yes
 ```
 
-> [!NOTE]
-> This command safely removes unchanged worktrees using `git worktree remove --force`. Only the repositories you modified will remain in the `worktrees/<issue-id>/` directory.
+Never mark an MR ready and never merge it.
 
-## 5. Push to Remote Branch
+## 5. Report
 
-For every remaining repository in the `worktrees/<issue-id>/` directory, push your commits to the remote branch.
-
-// turbo
-```bash
-# Execute this for EACH remaining repository in the worktree
-cd worktrees/<issue-id>/<remaining-repo>
-git push --force origin HEAD
-```
-
-## 6. Wrap Up
-
-Inform the USER that the task is complete, the unchanged worktrees have been pruned, and the modified branches have been pushed to the remote.
-
-**important do not open a merge request**
+Reply with the report in the format defined in `CLAUDE.md` ("Report format"). The same text is each MR's description. When the MRs are merged, clean up with `./metis worktree rm <branchName>`.

@@ -26,6 +26,24 @@
 - Product code lives in the sub-repos. **Operate inside the relevant sub-repo directory, not in the meta-repo root.**
 - Do not commit product code into this meta-repo. The meta-repo only tracks orchestration files.
 - **Adding or toggling a sub-repo**: clone the repo next to the others and add or remove it under `repos:` in `repos.yaml`.
+- **Starting work on an issue, feature or fix**: run `./metis worktree <branch> [repo...]` first (no repos = those in `repos.yaml`; `--base=<ref>` stacks on another branch instead of `origin/development`). It creates `../metis-wt-<branch>/` with a worktree per repo on a new branch, a fresh `npm ci` in each (takes minutes; no shared `node_modules`), and symlinks `docs`, `.agents` and `CLAUDE.md`. Work and commit there, not in the main checkout. `docs/` is shared: edits made through the symlink land in the main workspace. When the work is merged: `./metis worktree rm <branch>` (branches are kept; delete them yourself).
+- **Finishing work**: commit in the worktree, then for each repo you changed (not the untouched ones) push with `git push -u origin <branch>` (never `--force`) and open a **draft** MR with `glab mr create --draft --target-branch development --title "<issue-id>: <title>" --description "<report>" --yes`. Never mark an MR ready and never merge it. Your final message is the report below, and the same text is each MR's description (the MR urls are only known after creation: put them in your message, not in the descriptions). Plain prose, not terse chat style.
+- **Report format** (fixed headings, fixed order; a section with nothing to say says `None`):
+
+  ```markdown
+  ## Summary
+  <1-3 lines: what changed and why>
+
+  ## Changes
+  ### <repo> (branch `<branch>`, MR <url>)
+  - `<short sha>` <behaviour changed> (<key files>)
+  ### <next repo> ...
+
+  ## Skipped, risks, open questions
+  - Skipped: <what was deliberately not done, and why>
+  - Risk: <known risk or assumption>
+  - Question: <decision that needs your input>
+  ```
 - **Keeping a feature branch current**: `./metis pull [repo...]` merges `origin/development` into the current branch of each repo listed in `repos.yaml` (fast-forwards on `development`; skips dirty repos; leaves conflicts for you to resolve). `--dry-run` previews it.
 - **Default branch**: `development`. Do not commit to `main` from this workspace.
 - **Dev servers**: `./metis dev` opens the tmux session `metis` with `api-aerial`, `api-dashboard` and `front-reservation`. Manage it with `./metis attach | stop | restart <aerial|dashboard|front> | status`. `./metis help` lists every command.
