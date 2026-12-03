@@ -9,7 +9,7 @@
 - **All actual work happens in the sub-repos** — feature branches, commits, bug fixes, everything. This meta-repo root has no feature/ticket branches (only `master`/`dashboard`); never try to commit or branch here for product work.
 
 ### Sub-repos
-Declared in `metis.repos.json`, toggled via `"enabled"`.
+`repos.yaml` holds the GitLab `group:` (`./metis repos` lists its remote repos via `glab`) and the `repos:` being worked on; the table below is the subset that matters for product work.
 
 | Repo | Role |
 |---|---|
@@ -25,8 +25,8 @@ Declared in `metis.repos.json`, toggled via `"enabled"`.
 ### How to work here
 - Product code lives in the sub-repos. **Operate inside the relevant sub-repo directory, not in the meta-repo root.**
 - Do not commit product code into this meta-repo. The meta-repo only tracks orchestration files.
-- **Adding or toggling a sub-repo**: edit `metis.repos.json` and clone the repo.
-- **Keeping a feature branch current**: `./metis pull [repo...]` merges `origin/development` into each enabled repo's current branch (fast-forwards on `development`; skips dirty repos; leaves conflicts for you to resolve). `--dry-run` previews it.
+- **Adding or toggling a sub-repo**: clone the repo next to the others and add or remove it under `repos:` in `repos.yaml`.
+- **Keeping a feature branch current**: `./metis pull [repo...]` merges `origin/development` into the current branch of each repo listed in `repos.yaml` (fast-forwards on `development`; skips dirty repos; leaves conflicts for you to resolve). `--dry-run` previews it.
 - **Default branch**: `development`. Do not commit to `main` from this workspace.
 - **Dev servers**: `./metis dev` opens the tmux session `metis` with `api-aerial`, `api-dashboard` and `front-reservation`. Manage it with `./metis attach | stop | restart <aerial|dashboard|front> | status`. `./metis help` lists every command.
 - For sub-repo internals, defer to the sub-repo's own `AGENTS.md` / `CLAUDE.md` if present.

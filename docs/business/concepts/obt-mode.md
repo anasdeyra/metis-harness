@@ -66,14 +66,18 @@ mode or toggle, but neither means a different product.
 - **Client users cannot perform agent accounting actions.** For example, PNR
   conversion is refused for a client (SBT) token —
   `api-aerial/src/utils/pnrConversionAccess.utils.js:8`.
-- **Corporate logo on documents (MET2-3163).** Itinerary and ticket PDFs of
-  every service carry the company logo instead of the agency logo only when a
+- **Corporate branding on documents (MET2-3163).** Itinerary and ticket PDFs of
+  every service carry the company logo and the company contact block instead of the agency's only when a
   **client user logs in** (`TRAVELER_OBT`), `legal_person.use_corporate_logo_on_documents`
-  is on and the company has a `logo_path`. Otherwise the agency logo. Agents
-  always get the agency logo, in `AGENT_ON` too. Only the user's own company
-  counts (no inheritance from a parent or GIE). Anchors:
+  is on and the company has a `logo_path`. Otherwise everything stays the
+  agency's. The company block prints name, address, phone and email from the
+  company profile (main entry); an empty field is omitted, never filled from
+  the agency. No IATA line and no agent-contact line. Email bodies show the
+  company block too. Agents always get the agency's logo and info, in
+  `AGENT_ON` too. Only the user's own company counts (no inheritance from a
+  parent or GIE). Anchors:
   `api-dashboard/src/utils/documentLogo.utils.js`,
-  `GET /api/legal_person/document-logo`,
+  `GET /api/legal_person/document-logo` and `/document-branding`,
   `front-reservation/app/services/documentLogo.service.ts`.
 - SBT dossiers trigger the [approbation flow](../workflows/approbation-flow.md).
   A flight added in OFF to an ON dossier does not (MET2-2980).

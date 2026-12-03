@@ -6,8 +6,8 @@ This repository is a central "shell" for the Metis monorepo. It orchestrates mul
 
 To set up your development environment:
 
-1.  **Configure your workspace**:
-    Edit `metis.repos.json` and set `"enabled": true` for the repositories you want to work on, then clone them next to this file.
+1.  **Clone the repos you need**:
+    `./metis repos` lists every repo of the GitLab group (needs `glab`). Clone the ones you work on next to this file, e.g. `git clone git@gitlab.com:GroupeAdnenis/metis-connect/api-aerial.git`, and list them under `repos:` in `repos.yaml`.
 
 2.  **Start the dev servers**:
     Opens a tmux session with `api-aerial`, `api-dashboard` and `front-reservation`:
@@ -43,7 +43,8 @@ Requires `bash`, `node`, `tmux` >= 3.2 and `ss`.
 | `./metis stop [--dry-run]` | Kill the session, then report any process still listening on the server ports. |
 | `./metis restart <aerial\|dashboard\|front> [--dry-run]` | Restart a single pane without touching the others. |
 | `./metis status` | Show the session and the state of each server port. |
-| `./metis pull [repo...] [--dry-run]` | Merge `origin/development` into the current branch of each enabled repo (or the named ones) to keep feature branches up to date. Fast-forwards when on `development`; skips repos with uncommitted changes; leaves conflicts in place to resolve. |
+| `./metis repos` | List every repo of the GitLab group (via `glab`) and mark the ones listed in `repos.yaml`. |
+| `./metis pull [repo...] [--dry-run]` | Merge `origin/development` into the current branch of each repo listed in `repos.yaml` (or the named ones) to keep feature branches up to date. Fast-forwards when on `development`; skips repos with uncommitted changes; leaves conflicts in place to resolve. |
 
 **The dev session** is a single tmux window: the two APIs side by side on top, `front-reservation` as a thin strip below, each pane labelled with its repo name. Every pane runs `npm run dev` with the Node version active in your shell, and drops to an interactive shell in the service folder when the server exits. Before starting, `dev` checks that the sub-repos are cloned with `node_modules` installed and that the ports are free. If the session already exists you are asked whether to attach or restart. Tmux settings are scoped to the `metis` session; nothing global is changed.
 

@@ -1,0 +1,8 @@
+# group: GitLab group; its repos are the available remote ones (see `./metis repos`).
+# repos: the ones being worked on in this workspace (`./metis pull` loops over them).
+group: GroupeAdnenis/metis-connect
+repos:
+  - api-aerial
+  - api-dashboard
+  - front-dashboard
+  - front-reservation

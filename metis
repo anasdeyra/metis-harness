@@ -100,9 +100,11 @@ Dev servers (tmux session "metis": api-aerial, api-dashboard, front-reservation)
   status                Show the session and the server ports.
 
 Repositories
+  repos                 List every repo of the GitLab group (fetched with glab) and
+                        mark the ones listed in repos.yaml.
   pull [repo...] [--dry-run]
                         Merge origin/development into the current branch of each
-                        enabled repo (or only the named ones), to keep feature
+                        repo listed in repos.yaml (or only the named ones), to keep feature
                         branches up to date. On development itself it
                         fast-forwards. Repos with uncommitted changes to tracked
                         files are skipped; on conflicts the merge is left in
@@ -406,7 +408,34 @@ cmd_status() {
   done
 }
 
-# --- pull ---------------------------------------------------------------------
+# --- repos --------------------------------------------------------------------
+
+# Value of the top-level "group:" key of repos.yaml.
+yaml_group() {
+  sed -n 's/^group: *//p' "$ROOT/repos.yaml"
+}
+
+# Repos listed under "repos:" in repos.yaml: the ones being worked on.
+worked_repos() {
+  sed -n 's/^  - //p' "$ROOT/repos.yaml"
+}
+
+# Every repo of the GitLab group, fetched with glab.
+remote_repos() {
+  command -v glab >/dev/null || die "glab is not installed"
+  glab api "groups/$(yaml_group | sed 's|/|%2F|g')/projects?archived=false&per_page=100" --paginate \
+    | jq -r '.[].path' | sort
+}
+
+cmd_repos() {
+  local r mine
+  parse_flags "" "$@"
+  (( ${#ARGS[@]} == 0 )) || die "'repos' takes no arguments (see ./metis help)"
+  mine=" $(worked_repos | tr '\n' ' ')"
+  while read -r r; do
+    if [[ $mine == *" $r "* ]]; then printf '%-24s worked on\n' "$r"; else printf '%-24s -\n' "$r"; fi
+  done < <(remote_repos)
+}
 
 # --- pull ---------------------------------------------------------------------
 
@@ -466,20 +495,17 @@ pull_repo() {
 
 cmd_pull() {
   local repo failed=0
-  local enabled=() repos=()
+  local listed=() repos=()
   parse_flags "--dry-run" "$@"
-  need_node
 
-  mapfile -t enabled < <(node -e '
-    for (const r of require(process.argv[1]).repos) if (r.enabled) console.log(r.name)
-  ' "$ROOT/metis.repos.json")
-  (( ${#enabled[@]} > 0 )) || die "No enabled repos in metis.repos.json"
+  mapfile -t listed < <(worked_repos)
+  (( ${#listed[@]} > 0 )) || die "No repos listed in repos.yaml"
 
   for repo in "${ARGS[@]}"; do
-    [[ " ${enabled[*]} " == *" $repo "* ]] || die "'$repo' is not an enabled repo (enabled: ${enabled[*]})"
+    [[ " ${listed[*]} " == *" $repo "* ]] || die "'$repo' is not listed in repos.yaml (listed: ${listed[*]})"
   done
   repos=("${ARGS[@]}")
-  (( ${#repos[@]} > 0 )) || repos=("${enabled[@]}")
+  (( ${#repos[@]} > 0 )) || repos=("${listed[@]}")
 
   for repo in "${repos[@]}"; do
     pull_repo "$repo" || failed=$((failed + 1))
@@ -501,6 +527,7 @@ main() {
     stop)      cmd_stop "$@" ;;
     restart)   cmd_restart "$@" ;;
     status)    cmd_status "$@" ;;
+    repos)     cmd_repos "$@" ;;
     pull)      cmd_pull "$@" ;;
     _watch-branches) cmd_watch_branches "$@" ;;
     help|-h|--help) usage ;;
