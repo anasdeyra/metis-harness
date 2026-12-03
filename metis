@@ -140,6 +140,10 @@ Dev env
 Repositories
   repos                 List every repo of the GitLab group (fetched with glab) and
                         mark the ones listed in repos.yaml.
+  clone [repo...] [--dry-run]
+                        Clone the repos listed in repos.yaml (or only the named
+                        ones) that are not in the workspace yet, with glab. Does
+                        not install dependencies.
   pull [repo...] [--dry-run]
                         Merge origin/development into the current branch of each
                         repo listed in repos.yaml (or only the named ones), to keep feature
@@ -535,6 +539,42 @@ cmd_repos() {
   done < <(remote_repos)
 }
 
+# Clones the repos listed in repos.yaml (or only the named ones) that are not
+# in the workspace yet. Already cloned repos are left alone.
+cmd_clone() {
+  local repo failed=0 group
+  local listed=() repos=()
+  parse_flags "--dry-run" "$@"
+
+  mapfile -t listed < <(worked_repos)
+  (( ${#listed[@]} > 0 )) || die "No repos listed in repos.yaml"
+  for repo in "${ARGS[@]}"; do
+    [[ " ${listed[*]} " == *" $repo "* ]] || die "'$repo' is not listed in repos.yaml (listed: ${listed[*]})"
+  done
+  repos=("${ARGS[@]}")
+  (( ${#repos[@]} > 0 )) || repos=("${listed[@]}")
+
+  command -v glab >/dev/null || die "glab is not installed"
+  group=$(yaml_group)
+  for repo in "${repos[@]}"; do
+    if [[ -e $repo/.git ]]; then
+      ok "$repo: already cloned"
+    elif [[ -e $repo ]]; then
+      err "$repo: exists but is not a git repository, left alone"
+      failed=$((failed + 1))
+    elif run glab repo clone "$group/$repo" "$repo"; then
+      if (( ! DRY_RUN )); then ok "$repo: cloned"; fi
+    else
+      err "$repo: clone failed"
+      failed=$((failed + 1))
+    fi
+  done
+
+  if (( failed > 0 )); then
+    die "$failed of ${#repos[@]} repo(s) not cloned"
+  fi
+}
+
 # --- pull ---------------------------------------------------------------------
 
 # Merges origin/development into the current branch of one repo.
@@ -768,6 +808,7 @@ main() {
     env)       cmd_env "$@" ;;
     repos)     cmd_repos "$@" ;;
     worktree)  cmd_worktree "$@" ;;
+    clone)     cmd_clone "$@" ;;
     pull)      cmd_pull "$@" ;;
     _watch-branches) cmd_watch_branches "$@" ;;
     help|-h|--help) usage ;;
