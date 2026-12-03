@@ -46,7 +46,7 @@
   ```
 - **Keeping a feature branch current**: `./metis pull [repo...]` merges `origin/development` into the current branch of each repo listed in `repos.yaml` (fast-forwards on `development`; skips dirty repos; leaves conflicts for you to resolve). `--dry-run` previews it.
 - **Default branch**: `development`. Do not commit to `main` from this workspace.
-- **Dev servers**: `./metis dev` opens the tmux session `metis` with `api-aerial`, `api-dashboard` and `front-reservation`. Manage it with `./metis attach | stop | restart <aerial|dashboard|front> | status`. `./metis help` lists every command.
+- **Dev servers**: `./metis dev` opens the tmux session `metis` with the dev server of every repo listed in `repos.yaml` that has one. Manage it with `./metis attach | stop | restart <aerial|car|dashboard|hotel|rail|front|admin> | status`. `./metis help` lists every command.
 - For sub-repo internals, defer to the sub-repo's own `AGENTS.md` / `CLAUDE.md` if present.
 
 ### Business domain knowledge

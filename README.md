@@ -6,11 +6,15 @@ This repository is a central "shell" for the Metis monorepo. It orchestrates mul
 
 To set up your development environment:
 
-1.  **Clone the repos you need**:
-    `./metis repos` lists every repo of the GitLab group (needs `glab`). Clone the ones you work on next to this file, e.g. `git clone git@gitlab.com:GroupeAdnenis/metis-connect/api-aerial.git`, and list them under `repos:` in `repos.yaml`.
+1.  **Configure the repos you need**:
+    `./metis repos` lists every repo of the GitLab group (needs `glab`). List the ones you work on under `repos:` in `repos.yaml`, then clone the missing ones:
+    ```bash
+    ./metis clone
+    ```
+    Install each repo's dependencies (`npm install`) afterwards; `clone` does not.
 
 2.  **Start the dev servers**:
-    Opens a tmux session with `api-aerial`, `api-dashboard` and `front-reservation`:
+    Opens a tmux session with the dev server of every listed repo that has one:
     ```bash
     ./metis dev
     ```
