@@ -81,7 +81,7 @@ root.
 | **EMD** | Electronic Miscellaneous Document — ancillary equivalent of a ticket (`ticketDocTypeCode !== "T"`). | | ticket | `emdServiceLine.utils.js` |
 | **Ancillary** | Non-bag services (meals, lounge, sports, fast track, assistance SSRs) via ServiceList; classified on ATPCO codes; free services bypass reprice. | annexe, extra | seat, bag | `serviceClassification.utils.js`, `docs/archive/ndcx/NDCX-ANCILLARIES-PLAN.md` |
 | **Seat map** | `Travel_SeatAvailability` — seat selection per order. | seatmap | ancillary | `api-aerial/src/controllers/AMADEUS_NDCX/` |
-| **Use cases** | Raw captured RQ/RS XML (Amadeus test host) — the wire-format authority. | captures | | `api-aerial/use cases/NDCX/`, `.agents/skills/ndcx/examples/` |
+| **Use cases** | Raw captured RQ/RS XML (Amadeus test host) — the wire-format authority. | captures | | `api-aerial/use cases/NDCX/`, `.claude/skills/ndcx/examples/` |
 
 ## Ticketing & servicing
 

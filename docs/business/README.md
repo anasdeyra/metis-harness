@@ -11,7 +11,7 @@ OBT, dossier, or pre-issuance means in a session, and nobody *guesses*.
 2. Task touches an area → the matching page under
    [`concepts/`](concepts/) or [`workflows/`](workflows/) (deep dives, links to
    implementation).
-3. NDC[X] / Amadeus protocol detail → `.agents/skills/ndcx/` (skill, ~9,000
+3. NDC[X] / Amadeus protocol detail → `.claude/skills/ndcx/` (skill, ~9,000
    lines of reference) and captured messages in `api-aerial/use cases/`.
 4. Architectural decisions → [`../adr/`](../adr/).
 
@@ -21,7 +21,7 @@ OBT, dossier, or pre-issuance means in a session, and nobody *guesses*.
 |---|---|---|
 | 1 — index & rules | root `AGENTS.md` / `CLAUDE.md` | always |
 | 2 — business knowledge | this folder | on demand, start at glossary |
-| 3 — implementation | sub-repo source + `.agents/skills/ndcx/` + `use cases/` | on demand |
+| 3 — implementation | sub-repo source + `.claude/skills/ndcx/` + `use cases/` | on demand |
 
 ## Coverage (v1)
 

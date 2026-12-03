@@ -51,7 +51,7 @@ Requires `bash`, `node`, `tmux` >= 3.2 and `ss`.
 | `./metis restart <aerial\|dashboard\|front> [--dry-run]` | Restart a single pane without touching the others. |
 | `./metis status` | Show the session and the state of each server port. |
 | `./metis repos` | List every repo of the GitLab group (via `glab`) and mark the ones listed in `repos.yaml`. |
-| `./metis worktree <branch> [repo...] [--base=<ref>] [--dry-run]` | Create `../metis-wt-<branch>/` with a git worktree per repo (`repos.yaml` repos, or only the named ones) on `<branch>`, cut from `origin/development` (or `--base`, e.g. a local branch to stack on). Runs a fresh `npm ci` in each (no shared `node_modules`; Nuxt repos also run `nuxt prepare`) and symlinks `docs`, `.agents`, `CLAUDE.md`… |
+| `./metis worktree <branch> [repo...] [--base=<ref>] [--dry-run]` | Create `../metis-wt-<branch>/` with a git worktree per repo (`repos.yaml` repos, or only the named ones) on `<branch>`, cut from `origin/development` (or `--base`, e.g. a local branch to stack on). Runs a fresh `npm ci` in each (no shared `node_modules`; Nuxt repos also run `nuxt prepare`) and symlinks `docs`, `.claude`, `CLAUDE.md`… |
 | `./metis worktree list` | List every `../metis-wt-*` directory with the branch of each repo in it (`*` = uncommitted changes). |
 | `./metis worktree rm <branch> [repo...] [--dry-run]` | Remove that directory's worktrees and symlinks. Repos with uncommitted changes are kept; branches are kept. |
 | `./metis clone [repo...] [--dry-run]` | Clone the repos listed in `repos.yaml` (or only the named ones) that are missing from the workspace, using `glab` and the `group:` of `repos.yaml`. Skips repos already cloned; does not install dependencies. |

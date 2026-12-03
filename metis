@@ -157,7 +157,7 @@ Repositories
                         repos in repos.yaml, or only the named ones) on <branch>,
                         cut from origin/development (or --base=<ref>, e.g. a
                         local branch to stack on), a fresh npm install in each,
-                        and symlinks to docs, .agents, CLAUDE.md...
+                        and symlinks to docs, .claude, CLAUDE.md...
   worktree list         List every ../metis-wt-* directory with the branch of each
                         repo in it (* = uncommitted changes).
   worktree rm <branch> [repo...] [--dry-run]
@@ -690,7 +690,7 @@ install_deps() {
 # worktree <branch> [repo...] [--base=<ref>]: creates ../metis-wt-<branch>/
 # holding one git worktree per repo (new branch from --base, default
 # origin/development, or the existing local branch), a fresh npm install in
-# each, and symlinks to the workspace-level files (docs, .agents, CLAUDE.md...).
+# each, and symlinks to the workspace-level files (docs, .claude, CLAUDE.md...).
 cmd_worktree() {
   local branch dir repo entry failed=0
   local repos=()
