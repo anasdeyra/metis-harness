@@ -12,13 +12,26 @@ cd "$ROOT"
 # --- configuration ------------------------------------------------------------
 
 SESSION=metis        # tmux session name
-WINDOW=dev           # the single window that holds the three servers
+WINDOW=dev           # the single window that holds the servers
 
-SERVICES=(aerial dashboard front)
-declare -A REPO=([aerial]=api-aerial [dashboard]=api-dashboard [front]=front-reservation)
-declare -A DIR=([aerial]=api-aerial/src [dashboard]=api-dashboard/src [front]=front-reservation)
-# PORT=... in each API's .environment/.env; Nuxt's default for the front.
-declare -A PORT=([aerial]=8080 [dashboard]=8081 [front]=3000)
+# Every repo that has a dev server. `dev` starts the ones listed in repos.yaml.
+# APIs go in the top row of the tmux window, fronts in the strip below.
+APIS=(aerial car dashboard hotel rail)
+FRONTS=(front admin)
+declare -A REPO=([aerial]=api-aerial [car]=api-car [dashboard]=api-dashboard [hotel]=api-hotel [rail]=api-rail [front]=front-reservation [admin]=front-dashboard)
+declare -A DIR=([aerial]=api-aerial/src [car]=api-car/src [dashboard]=api-dashboard/src [hotel]=api-hotel/src [rail]=api-rail/src [front]=front-reservation [admin]=front-dashboard/src)
+# PORT=... in each API's .environment/.env; --port 5000 in front-dashboard's dev
+# script; Nuxt's default for front-reservation.
+declare -A PORT=([aerial]=8080 [dashboard]=8081 [hotel]=8082 [rail]=8083 [car]=8084 [front]=3000 [admin]=5000)
+# The services to run: known ones whose repo is listed in repos.yaml.
+SERVICES=() ; API_SVCS=() ; FRONT_SVCS=()
+listed=" $(sed -n 's/^  - //p' "$ROOT/repos.yaml" | tr '\n' ' ') "
+for s in "${APIS[@]}" "${FRONTS[@]}"; do
+  [[ $listed == *" ${REPO[$s]} "* ]] || continue
+  SERVICES+=("$s")
+  if [[ " ${APIS[*]} " == *" $s "* ]]; then API_SVCS+=("$s"); else FRONT_SVCS+=("$s"); fi
+done
+unset listed s
 INSPECTOR_PORT=9229  # api-aerial's `npm run dev` runs nodemon --inspect
 BRANCH_POLL=2        # seconds between checks of each pane's git branch
 
@@ -27,6 +40,20 @@ BRANCH_POLL=2        # seconds between checks of each pane's git branch
 # Single-quoted on purpose: it is expanded by the pane's shell, not by this script.
 PANE_CMD='npm run dev; s=$?; printf "\n[metis] npm run dev exited with status %s - interactive shell in %s\n" "$s" "$PWD"; exec "${SHELL:-bash}"'
 PANE_FMT=(-P -F '#{pane_id}')
+
+# pane_cmd <service>: sets PCMD to the pane's argv: PANE_CMD run under `env` with
+# the dev env of the repo (env/api.env or front.env + env/<repo>.env, see scripts/env.cjs).
+# Values are masked in --dry-run output.
+pane_cmd() {
+  local kv mask=()
+  PCMD=()
+  if [[ -d $ROOT/env ]]; then
+    if (( DRY_RUN )); then mask=(--mask); fi
+    while IFS= read -r -d '' kv; do PCMD+=("$kv"); done \
+      < <(node "$ROOT/scripts/env.cjs" print "${REPO[$1]}" "${mask[@]}")
+  fi
+  PCMD=(env "${PCMD[@]}" sh -c "$PANE_CMD")
+}
 
 # --- output -------------------------------------------------------------------
 
@@ -48,7 +75,7 @@ die()  { err "$@"; exit 1; }
 
 # --- option parsing -----------------------------------------------------------
 
-DRY_RUN=0 RESTART=0 DETACH=0
+DRY_RUN=0 RESTART=0 DETACH=0 FORCE=0
 BASE=origin/development   # start point of new worktree branches (--base=<ref>)
 CMD=''
 ARGS=()
@@ -70,6 +97,7 @@ parse_flags() {
           --dry-run) DRY_RUN=1 ;;
           --restart) RESTART=1 ;;
           --detach)  DETACH=1 ;;
+          --force)   FORCE=1 ;;
         esac ;;
       *) ARGS+=("$a") ;;
     esac
@@ -91,7 +119,7 @@ usage() {
   cat <<'EOF'
 Usage: ./metis <command> [options]
 
-Dev servers (tmux session "metis": api-aerial, api-dashboard, front-reservation)
+Dev servers (tmux session "metis": the repos of repos.yaml that have a server)
   dev [--restart] [--detach] [--dry-run]
                         Start the servers. If the session already exists you are
                         asked to attach or restart; --restart skips the question
@@ -100,8 +128,14 @@ Dev servers (tmux session "metis": api-aerial, api-dashboard, front-reservation)
   stop [--dry-run]      Kill the session, then report processes still listening
                         on the server ports.
   restart <service> [--dry-run]
-                        Restart one pane: aerial | dashboard | front
+                        Restart one pane: aerial | car | dashboard | hotel | rail | front | admin
   status                Show the session and the server ports.
+
+Dev env
+  env init [--force]    Create env/ (gitignored) from each repo's current dev .env:
+                        api.env/front.env for keys all APIs (fronts) agree on, <repo>.env for the
+                        rest. dev and restart then inject it into each pane; it
+                        overrides the repo's own .env. See README.md.
 
 Repositories
   repos                 List every repo of the GitLab group (fetched with glab) and
@@ -215,10 +249,10 @@ tmx_pane() {
   fi
 }
 
-# One window: the two APIs side by side on top, front-reservation as a thin
-# full-width strip (15%) below. Panes are labelled with the repo name.
+# One window: the APIs side by side on top, the fronts as a thin full-width
+# strip (15%) below. Panes are labelled with the repo name.
 create_session() {
-  local cols rows s
+  local cols rows s prev first n i
   local -A pane
   cols=$(tput cols 2>/dev/null || true)
   rows=$(tput lines 2>/dev/null || true)
@@ -231,16 +265,50 @@ create_session() {
   }
   tm() { run tmux "$@" || fail "tmux $1 failed"; }
 
-  info "Creating tmux session '$SESSION'..."
+  (( ${#SERVICES[@]} > 0 )) || die "No repo with a dev server in repos.yaml (known: ${APIS[*]} ${FRONTS[*]})"
+  info "Creating tmux session '$SESSION' (${SERVICES[*]})..."
   # PATH is passed explicitly so the panes use the node that is active in this
   # shell (e.g. via fnm) rather than whatever the tmux server started with.
-  pane[aerial]=$(tmx_pane aerial new-session -d -s "$SESSION" -n "$WINDOW" \
-    -x "$cols" -y "$rows" -c "$ROOT/${DIR[aerial]}" -e "PATH=$PATH" \
-    "${PANE_FMT[@]}" "$PANE_CMD") || fail "tmux new-session failed"
-  pane[dashboard]=$(tmx_pane dashboard split-window -h -t "${pane[aerial]}" \
-    -c "$ROOT/${DIR[dashboard]}" "${PANE_FMT[@]}" "$PANE_CMD") || fail "tmux split-window failed"
-  pane[front]=$(tmx_pane front split-window -v -f -l 15% -t "=$SESSION:$WINDOW" \
-    -c "$ROOT/${DIR[front]}" "${PANE_FMT[@]}" "$PANE_CMD") || fail "tmux split-window failed"
+  if [[ ! -d $ROOT/env ]]; then
+    warn "env/ not found: services use their own .env files (create env/ with: ./metis env init)"
+  fi
+  first=${SERVICES[0]}
+  pane_cmd "$first"
+  pane[$first]=$(tmx_pane "$first" new-session -d -s "$SESSION" -n "$WINDOW" \
+    -x "$cols" -y "$rows" -c "$ROOT/${DIR[$first]}" -e "PATH=$PATH" \
+    "${PANE_FMT[@]}" "${PCMD[@]}") || fail "tmux new-session failed"
+
+  # Each row is split left to right: the new pane takes the share of the
+  # remaining width that leaves every pane in the row equally wide.
+  prev=''
+  n=${#API_SVCS[@]}
+  for i in "${!API_SVCS[@]}"; do
+    s=${API_SVCS[$i]}
+    if [[ $s != "$first" ]]; then
+      pane_cmd "$s"
+      pane[$s]=$(tmx_pane "$s" split-window -h -l "$(( 100 * (n - i) / (n - i + 1) ))%" -t "$prev" \
+        -c "$ROOT/${DIR[$s]}" "${PANE_FMT[@]}" "${PCMD[@]}") || fail "tmux split-window failed"
+    fi
+    prev=${pane[$s]}
+  done
+
+  prev=''
+  n=${#FRONT_SVCS[@]}
+  for i in "${!FRONT_SVCS[@]}"; do
+    s=${FRONT_SVCS[$i]}
+    if [[ $s == "$first" ]]; then
+      :
+    elif [[ -z $prev ]]; then
+      pane_cmd "$s"
+      pane[$s]=$(tmx_pane "$s" split-window -v -f -l 15% -t "=$SESSION:$WINDOW" \
+        -c "$ROOT/${DIR[$s]}" "${PANE_FMT[@]}" "${PCMD[@]}") || fail "tmux split-window failed"
+    else
+      pane_cmd "$s"
+      pane[$s]=$(tmx_pane "$s" split-window -h -l "$(( 100 * (n - i) / (n - i + 1) ))%" -t "$prev" \
+        -c "$ROOT/${DIR[$s]}" "${PANE_FMT[@]}" "${PCMD[@]}") || fail "tmux split-window failed"
+    fi
+    prev=${pane[$s]}
+  done
 
   for s in "${SERVICES[@]}"; do
     tm set-option -p -t "${pane[$s]}" @metis_service "$s"
@@ -253,13 +321,15 @@ create_session() {
   tm set-option -w -t "=$SESSION:$WINDOW" pane-border-status top
   tm set-option -w -t "=$SESSION:$WINDOW" pane-border-format \
     ' #{@metis_title}#{?@metis_branch, [#{@metis_branch}],} '
-  tm select-pane -t "${pane[aerial]}"
+  tm select-pane -t "${pane[$first]}"
   start_branch_watcher
 
   if (( DRY_RUN )); then
     info "Dry run: nothing was started."
   else
-    ok "Session '$SESSION' is up (api-aerial :${PORT[aerial]}, api-dashboard :${PORT[dashboard]}, front-reservation :${PORT[front]})"
+    local up=()
+    for s in "${SERVICES[@]}"; do up+=("${REPO[$s]} :${PORT[$s]}"); done
+    ok "Session '$SESSION' is up ($(printf '%s, ' "${up[@]}" | sed 's/, $//'))"
   fi
 }
 
@@ -389,17 +459,17 @@ cmd_attach() {
 cmd_restart() {
   local svc pane
   parse_flags "--dry-run" "$@"
-  (( ${#ARGS[@]} == 1 )) || die "Usage: ./metis restart <aerial|dashboard|front> [--dry-run]"
+  (( ${#ARGS[@]} == 1 )) || die "Usage: ./metis restart <${SERVICES[*]// /|}> [--dry-run]"
   svc=${ARGS[0]}
-  [[ -n ${DIR[$svc]:-} ]] || die "Unknown service '$svc' (expected: ${SERVICES[*]})"
+  [[ " ${SERVICES[*]} " == *" $svc "* ]] || die "Unknown service '$svc' (expected: ${SERVICES[*]})"
   need_tmux
   session_exists || die "Session '$SESSION' is not running; start it with: ./metis dev"
   pane=$(tmux list-panes -t "=$SESSION:$WINDOW" -F '#{pane_id} #{@metis_service}' \
     | awk -v s="$svc" '$2 == s { print $1 }')
   [[ -n $pane ]] || die "Could not find the $svc pane in session '$SESSION' (try ./metis dev --restart)"
   info "Restarting ${REPO[$svc]}..."
-  # No command given: tmux reruns the command the pane was created with.
-  run tmux respawn-pane -k -t "$pane" -c "$ROOT/${DIR[$svc]}" -e "PATH=$PATH"
+  pane_cmd "$svc"   # re-reads env/, so edits take effect
+  run tmux respawn-pane -k -t "$pane" -c "$ROOT/${DIR[$svc]}" -e "PATH=$PATH" "${PCMD[@]}"
 }
 
 cmd_status() {
@@ -422,6 +492,18 @@ cmd_status() {
       printf '%-10s %-18s :%-5s not listening\n' "$s" "${REPO[$s]}" "${PORT[$s]}"
     fi
   done
+}
+
+# --- env ----------------------------------------------------------------------
+
+cmd_env() {
+  local sub=${1:-} flags=()
+  if (( $# > 0 )); then shift; fi
+  [[ $sub == init ]] || die "Usage: ./metis env init [--force]"
+  parse_flags "--force" "$@"
+  (( ${#ARGS[@]} == 0 )) || die "'env init' takes no arguments (see ./metis help)"
+  if (( FORCE )); then flags=(--force); fi
+  node "$ROOT/scripts/env.cjs" init "${flags[@]}"
 }
 
 # --- repos --------------------------------------------------------------------
@@ -683,6 +765,7 @@ main() {
     stop)      cmd_stop "$@" ;;
     restart)   cmd_restart "$@" ;;
     status)    cmd_status "$@" ;;
+    env)       cmd_env "$@" ;;
     repos)     cmd_repos "$@" ;;
     worktree)  cmd_worktree "$@" ;;
     pull)      cmd_pull "$@" ;;
