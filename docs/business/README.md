@@ -13,7 +13,6 @@ OBT, dossier, or pre-issuance means in a session, and nobody *guesses*.
    implementation).
 3. NDC[X] / Amadeus protocol detail → `.claude/skills/ndcx/` (skill, ~9,000
    lines of reference) and captured messages in `api-aerial/use cases/`.
-4. Architectural decisions → [`../adr/`](../adr/).
 
 ## Layering (progressive context loading)
 
@@ -73,6 +72,3 @@ Out of scope for now: hotel / car / rail specifics, obsidian-brain.
 - [Cancellation, void, refund](workflows/cancellation-void-refund.md)
 - [Approbation flow](workflows/approbation-flow.md) — reservation approvals
 
-**Archived ticket docs** — the NDCX-* working docs for MET2-2422 live in
-[`../archive/ndcx/`](../archive/ndcx/); their durable terminology has been
-distilled here, full engineering detail stays there.

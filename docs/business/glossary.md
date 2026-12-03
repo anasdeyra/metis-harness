@@ -45,8 +45,8 @@ root.
 | **Seaman dossier** | Crew/seafarer booking carrying vessel info; guarded rules. | dossier marin, crew | regular dossier | `dossier_seaman.service.js`, `seaman-vessel-guard.utils.js` |
 | **Passive segment** | Informational (non-bookable) segment added to a PNR to mirror a booking made elsewhere. | segment passif | active segment | `api-aerial/src/controllers/passive-segment.controller.js` |
 | **Remark** | `remarque dossier` = internal note on the dossier; `remarque GDS` = written into the airline PNR. They are different audiences. | remarque | each other | `remarque_dossier.controller.js`, `remarque-gds-dossier.controller.js` |
-| **OCN** | Order Change Notification — airline-pushed change message; one metis notification per OCN message, shared type enum. | | internal note | `ocnEmail.utils.js`, ADRs [0002](../adr/0002-notification-type-is-a-shared-enum.md)/[0003](../adr/0003-one-notification-per-ocn-message.md) |
-| **Order warnings** | Persisted warnings that gate follow-up actions on an order. | | notifications | ADR [0004](../adr/0004-order-warnings-persisted-and-gate-actions.md) |
+| **OCN** | Order Change Notification — airline-pushed change message; one metis notification per OCN message, shared type enum. | | internal note | `ocnEmail.utils.js` |
+| **Order warnings** | Persisted warnings that gate follow-up actions on an order. | | notifications | |
 | **UETTR** ⚠️ | Agency sales/PNR-status journal; "refresh" re-runs `orderRetrieve` on each listed PNR. | journal UETTR | sales journal | `api-aerial/src/services/uettrRefresh.service.js`, `front-reservation/app/pages/journal/uettr.vue` |
 | **Sales journal** | Journal of sales / documents status pages for agents. | journal de vente, journal | UETTR | `journal_voyage.service.js`, `pages/journal/` |
 | **Option (agency)** ⚠️ | Agency-level feature flag with validity window (`optionHasAgence`: type, startDate, endDate). | option agence | booking hold (industry "option" = hold!) | `api-aerial/src/controllers/option.controller.js`, `iata.ts:73` |

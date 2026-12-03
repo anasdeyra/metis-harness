@@ -23,7 +23,7 @@ glab mr diff <MR_ID> -R <repo>
 
 - Read the MR **title**, **description**, and **linked issues** to understand intent.
 - Identify which sub-project(s) are affected (`api-aerial`, `front-reservation`, etc.).
-- use the full code base context (via local project files, graphify, or best way you see fit) not just the localised changes
+- use the full code base context (via local project files, or best way you see fit) not just the localised changes
 
 ### Step 2 — Analyze the Diff
 

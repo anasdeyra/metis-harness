@@ -137,6 +137,10 @@ Dev env
                         rest. dev and restart then inject it into each pane; it
                         overrides the repo's own .env. See README.md.
 
+Docs
+  docs check            Check that links in docs/, CLAUDE.md and README.md resolve and
+                        that `repo/path:line` code anchors still exist in the clones.
+
 Repositories
   repos                 List every repo of the GitLab group (fetched with glab) and
                         mark the ones listed in repos.yaml.
@@ -510,6 +514,13 @@ cmd_env() {
   node "$ROOT/scripts/env.cjs" init "${flags[@]}"
 }
 
+# --- docs ---------------------------------------------------------------------
+
+cmd_docs() {
+  [[ ${1:-} == check ]] || die "Usage: ./metis docs check"
+  node "$ROOT/scripts/docs-check.cjs"
+}
+
 # --- repos --------------------------------------------------------------------
 
 # Value of the top-level "group:" key of repos.yaml.
@@ -806,6 +817,7 @@ main() {
     restart)   cmd_restart "$@" ;;
     status)    cmd_status "$@" ;;
     env)       cmd_env "$@" ;;
+    docs)      cmd_docs "$@" ;;
     repos)     cmd_repos "$@" ;;
     worktree)  cmd_worktree "$@" ;;
     clone)     cmd_clone "$@" ;;
