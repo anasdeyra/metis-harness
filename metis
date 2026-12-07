@@ -76,7 +76,6 @@ die()  { err "$@"; exit 1; }
 # --- option parsing -----------------------------------------------------------
 
 DRY_RUN=0 RESTART=0 DETACH=0 FORCE=0
-BASE=origin/development   # start point of new worktree branches (--base=<ref>)
 CMD=''
 ARGS=()
 
@@ -88,9 +87,6 @@ parse_flags() {
   for a in "$@"; do
     case $a in
       -h|--help) usage; exit 0 ;;
-      --base=*)
-        [[ $allowed == *" --base "* ]] || die "Unknown option '--base' for '$CMD' (see ./metis help)"
-        BASE=${a#--base=} ;;
       -*)
         [[ $allowed == *" $a "* ]] || die "Unknown option '$a' for '$CMD' (see ./metis help)"
         case $a in
@@ -155,18 +151,6 @@ Repositories
                         fast-forwards. Repos with uncommitted changes to tracked
                         files are skipped; on conflicts the merge is left in
                         progress for you to resolve.
-  worktree <branch> [repo...] [--base=<ref>] [--dry-run]
-                        Start work on an issue or feature in isolation: create
-                        ../metis-wt-<branch>/ with a git worktree per repo (the
-                        repos in repos.yaml, or only the named ones) on <branch>,
-                        cut from origin/development (or --base=<ref>, e.g. a
-                        local branch to stack on), a fresh npm install in each,
-                        and symlinks to docs, .claude, CLAUDE.md...
-  worktree list         List every ../metis-wt-* directory with the branch of each
-                        repo in it (* = uncommitted changes).
-  worktree rm <branch> [repo...] [--dry-run]
-                        Remove that directory's worktrees and symlinks. Repos
-                        with uncommitted changes are kept. Branches are kept.
 
 Options:  -h, --help
 EOF
@@ -665,146 +649,6 @@ cmd_pull() {
   fi
 }
 
-# --- worktree -----------------------------------------------------------------
-
-# Directory of the worktree set for a branch: a sibling of the main workspace.
-worktree_dir() {
-  printf '%s/metis-wt-%s\n' "$(dirname "$ROOT")" "${1//\//-}"
-}
-
-# Runs a command inside a directory (or only prints it with --dry-run).
-in_dir() {
-  local d=$1
-  shift
-  run bash -c 'cd "$0" && "$@"' "$d" "$@"
-}
-
-# Fresh dependency install in each package dir of a repo's worktree. HUSKY=0
-# keeps husky from rewriting core.hooksPath, which is shared by all worktrees.
-# Nuxt repos run `nuxt prepare` from their postinstall script.
-install_deps() {
-  local repo=$1 dir=$2 sub d probe
-  for sub in "" src; do
-    d=$dir/$repo${sub:+/$sub}
-    probe=$d
-    if (( DRY_RUN )); then probe=$repo${sub:+/$sub}; fi   # the worktree does not exist yet
-    [[ -f $probe/package.json ]] || continue
-    # shortcut: a lockfile out of sync with package.json (seen in api-dashboard) falls back to an unlocked install, so versions can float; fix the lockfile in its repo.
-    if [[ -f $probe/package-lock.json ]]; then
-      in_dir "$d" env HUSKY=0 npm ci || { warn "$repo: npm ci failed, falling back to npm install --no-package-lock"; in_dir "$d" env HUSKY=0 npm install --no-package-lock || return 1; }
-    else
-      in_dir "$d" env HUSKY=0 npm install --no-package-lock || return 1
-    fi
-  done
-}
-
-# worktree <branch> [repo...] [--base=<ref>]: creates ../metis-wt-<branch>/
-# holding one git worktree per repo (new branch from --base, default
-# origin/development, or the existing local branch), a fresh npm install in
-# each, and symlinks to the workspace-level files (docs, .claude, CLAUDE.md...).
-cmd_worktree() {
-  local branch dir repo entry failed=0
-  local repos=()
-  case ${1:-} in
-    rm)   shift; cmd_worktree_rm "$@"; return ;;
-    list) shift; cmd_worktree_list "$@"; return ;;
-  esac
-  parse_flags "--dry-run --base" "$@"
-  (( ${#ARGS[@]} >= 1 )) || die "Usage: ./metis worktree <branch> [repo...] [--base=<ref>] [--dry-run]"
-  branch=${ARGS[0]}
-  git check-ref-format --branch "$branch" >/dev/null 2>&1 || die "'$branch' is not a valid branch name"
-  dir=$(worktree_dir "$branch")
-  [[ ! -e $dir ]] || die "$dir already exists"
-
-  repos=("${ARGS[@]:1}")
-  if (( ${#repos[@]} == 0 )); then
-    mapfile -t repos < <(worked_repos)
-  fi
-  for repo in "${repos[@]}"; do
-    [[ -d $repo/.git ]] || die "'$repo' is not cloned in $ROOT"
-  done
-
-  info "Creating $dir on branch '$branch' (from $BASE): ${repos[*]}"
-  run mkdir -p "$dir"
-  for repo in "${repos[@]}"; do
-    if [[ $BASE == origin/* ]]; then
-      run git -C "$repo" fetch origin "${BASE#origin/}" || { err "$repo: fetch failed"; failed=$((failed + 1)); continue; }
-    fi
-    if git -C "$repo" show-ref --verify --quiet "refs/heads/$branch"; then
-      run git -C "$repo" worktree add "$dir/$repo" "$branch"
-    else
-      run git -C "$repo" worktree add --no-track -b "$branch" "$dir/$repo" "$BASE"
-    fi || { err "$repo: worktree add failed"; failed=$((failed + 1)); continue; }
-    install_deps "$repo" "$dir" || { err "$repo: dependency install failed"; failed=$((failed + 1)); }
-  done
-
-  # Everything tracked at the workspace root, except .gitignore and this script:
-  # it resolves its own location, so run from the worktree it would act on $ROOT.
-  while IFS= read -r -d '' entry; do
-    if [[ $entry != metis && $entry != .gitignore && -e $ROOT/$entry ]]; then
-      run ln -s "$ROOT/$entry" "$dir/$entry"
-    fi
-  done < <(git -C "$ROOT" ls-tree -z --name-only HEAD)
-
-  if (( failed > 0 )); then
-    die "$failed step(s) failed, $dir is incomplete"
-  fi
-  ok "Worktree ready: $dir"
-}
-
-# worktree list: every ../metis-wt-* directory with the branch of each repo
-# worktree in it ("*" = uncommitted changes to tracked files).
-cmd_worktree_list() {
-  local dir repo mark found=0
-  parse_flags "" "$@"
-  (( ${#ARGS[@]} == 0 )) || die "'worktree list' takes no arguments (see ./metis help)"
-  for dir in "$(dirname "$ROOT")"/metis-wt-*/; do
-    [[ -d $dir ]] || continue
-    found=1
-    printf '%s\n' "$(basename "$dir")"
-    for repo in "$dir"*/; do
-      [[ -f $repo.git ]] || continue   # a linked worktree has a .git file, a clone a directory
-      mark=''
-      if [[ -n $(git -C "$repo" status --porcelain --untracked-files=no) ]]; then mark=' *'; fi
-      printf '  %-20s %s%s\n' "$(basename "$repo")" "$(git_branch "$repo")" "$mark"
-    done
-  done
-  if (( ! found )); then info "No worktrees (create one with: ./metis worktree <branch>)"; fi
-}
-
-# worktree rm <branch> [repo...]: removes the repo worktrees (refused by git
-# when they have uncommitted or untracked changes), the symlinks, and the
-# directory. The branches are kept: they may hold unmerged work.
-cmd_worktree_rm() {
-  local branch dir repo link failed=0
-  local repos=()
-  parse_flags "--dry-run" "$@"
-  (( ${#ARGS[@]} >= 1 )) || die "Usage: ./metis worktree rm <branch> [repo...] [--dry-run]"
-  branch=${ARGS[0]}
-  dir=$(worktree_dir "$branch")
-  [[ -d $dir ]] || die "$dir does not exist"
-
-  repos=("${ARGS[@]:1}")
-  if (( ${#repos[@]} == 0 )); then
-    for repo in "$dir"/*/; do
-      repo=$(basename "$repo")
-      if [[ -e $dir/$repo/.git ]]; then repos+=("$repo"); fi
-    done
-  fi
-
-  for repo in "${repos[@]}"; do
-    run git -C "$repo" worktree remove "$dir/$repo" || { err "$repo: could not remove its worktree (uncommitted changes?)"; failed=$((failed + 1)); }
-  done
-  if (( failed > 0 )); then
-    die "$failed worktree(s) kept; fix them and run again. Nothing else was removed."
-  fi
-
-  # -type l: only the symlinks are deleted, never what they point to.
-  run find "$dir" -maxdepth 1 -type l -delete
-  run rmdir "$dir" || warn "$dir is not empty, left in place"
-  ok "Removed $dir. Branch '$branch' was kept: delete it with 'git -C <repo> branch -d $branch' once merged."
-}
-
 # --- main ---------------------------------------------------------------------
 
 main() {
@@ -819,7 +663,6 @@ main() {
     env)       cmd_env "$@" ;;
     docs)      cmd_docs "$@" ;;
     repos)     cmd_repos "$@" ;;
-    worktree)  cmd_worktree "$@" ;;
     clone)     cmd_clone "$@" ;;
     pull)      cmd_pull "$@" ;;
     _watch-branches) cmd_watch_branches "$@" ;;

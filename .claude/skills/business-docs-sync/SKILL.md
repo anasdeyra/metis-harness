@@ -5,7 +5,7 @@ description: Keep docs/business/ in step with code. Use when a change introduces
 
 # Business docs sync
 
-`docs/business/` is the vocabulary agents rely on. A change that adds a concept or changes a rule updates it in the same change (rule in the root `CLAUDE.md`). `docs/` is shared across worktrees: edits land in the main workspace.
+`docs/business/` is the vocabulary agents rely on. A change that adds a concept or changes a rule updates it in the same change (rule in the root `CLAUDE.md`).
 
 ## Steps
 

@@ -52,9 +52,6 @@ Requires `bash`, `node`, `tmux` >= 3.2 and `ss`.
 | `./metis status` | Show the session and the state of each server port. |
 | `./metis docs check` | Check that links in `docs/`, `CLAUDE.md` and `README.md` resolve and that `repo/path:line` code anchors still exist in the clones. Exits 1 on any broken one. |
 | `./metis repos` | List every repo of the GitLab group (via `glab`) and mark the ones listed in `repos.yaml`. |
-| `./metis worktree <branch> [repo...] [--base=<ref>] [--dry-run]` | Create `../metis-wt-<branch>/` with a git worktree per repo (`repos.yaml` repos, or only the named ones) on `<branch>`, cut from `origin/development` (or `--base`, e.g. a local branch to stack on). Runs a fresh `npm ci` in each (no shared `node_modules`; Nuxt repos also run `nuxt prepare`) and symlinks `docs`, `.claude`, `CLAUDE.md`… |
-| `./metis worktree list` | List every `../metis-wt-*` directory with the branch of each repo in it (`*` = uncommitted changes). |
-| `./metis worktree rm <branch> [repo...] [--dry-run]` | Remove that directory's worktrees and symlinks. Repos with uncommitted changes are kept; branches are kept. |
 | `./metis clone [repo...] [--dry-run]` | Clone the repos listed in `repos.yaml` (or only the named ones) that are missing from the workspace, using `glab` and the `group:` of `repos.yaml`. Skips repos already cloned; does not install dependencies. |
 | `./metis pull [repo...] [--dry-run]` | Merge `origin/development` into the current branch of each repo listed in `repos.yaml` (or the named ones) to keep feature branches up to date. Fast-forwards when on `development`; skips repos with uncommitted changes; leaves conflicts in place to resolve. |
 
