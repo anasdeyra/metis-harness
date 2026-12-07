@@ -142,8 +142,8 @@ Repositories
                         mark the ones listed in repos.yaml.
   clone [repo...] [--dry-run]
                         Clone the repos listed in repos.yaml (or only the named
-                        ones) that are not in the workspace yet, with glab. Does
-                        not install dependencies.
+                        ones) that are not in the workspace yet, with glab, then
+                        install the dependencies of each new clone.
   pull [repo...] [--dry-run]
                         Merge origin/development into the current branch of each
                         repo listed in repos.yaml (or only the named ones), to keep feature
@@ -534,8 +534,35 @@ cmd_repos() {
   done < <(remote_repos)
 }
 
+# Runs a command inside a directory (or only prints it with --dry-run).
+in_dir() {
+  local d=$1
+  shift
+  run bash -c 'cd "$0" && "$@"' "$d" "$@"
+}
+
+# Fresh dependency install in each package dir of a repo. HUSKY=0 keeps husky
+# from rewriting core.hooksPath. Nuxt repos run `nuxt prepare` from their
+# postinstall script.
+install_deps() {
+  local repo=$1 dir=$2 sub d probe
+  for sub in "" src; do
+    d=$dir/$repo${sub:+/$sub}
+    probe=$d
+    if (( DRY_RUN )); then probe=$repo${sub:+/$sub}; fi   # the clone does not exist yet
+    [[ -f $probe/package.json ]] || continue
+    # shortcut: a lockfile out of sync with package.json (seen in api-dashboard) falls back to an unlocked install, so versions can float; fix the lockfile in its repo.
+    if [[ -f $probe/package-lock.json ]]; then
+      in_dir "$d" env HUSKY=0 npm ci || { warn "$repo: npm ci failed, falling back to npm install --no-package-lock"; in_dir "$d" env HUSKY=0 npm install --no-package-lock || return 1; }
+    else
+      in_dir "$d" env HUSKY=0 npm install --no-package-lock || return 1
+    fi
+  done
+}
+
 # Clones the repos listed in repos.yaml (or only the named ones) that are not
-# in the workspace yet. Already cloned repos are left alone.
+# in the workspace yet and installs their dependencies. Already cloned repos
+# are left alone.
 cmd_clone() {
   local repo failed=0 group
   local listed=() repos=()
@@ -559,6 +586,7 @@ cmd_clone() {
       failed=$((failed + 1))
     elif run glab repo clone "$group/$repo" "$repo"; then
       if (( ! DRY_RUN )); then ok "$repo: cloned"; fi
+      install_deps "$repo" "$ROOT" || { err "$repo: dependency install failed"; failed=$((failed + 1)); }
     else
       err "$repo: clone failed"
       failed=$((failed + 1))

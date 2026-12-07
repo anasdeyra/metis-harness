@@ -25,7 +25,7 @@
 ### How to work here
 - Product code lives in the sub-repos. **Operate inside the relevant sub-repo directory, not in the meta-repo root.**
 - Do not commit product code into this meta-repo. The meta-repo only tracks orchestration files.
-- **Adding or toggling a sub-repo**: add or remove it under `repos:` in `repos.yaml`, then run `./metis clone [repo...]` to clone the ones that are missing (it uses `glab`, skips repos already cloned and does not install dependencies).
+- **Adding or toggling a sub-repo**: add or remove it under `repos:` in `repos.yaml`, then run `./metis clone [repo...]` to clone the ones that are missing (it uses `glab`, skips repos already cloned and installs the dependencies of each new clone).
 - **Finishing work**: commit, then for each repo you changed (not the untouched ones) push with `git push -u origin <branch>` (never `--force`) and open a **draft** MR with `glab mr create --draft --target-branch development --title "<issue-id>: <title>" --description "<report>" --yes`. Never mark an MR ready and never merge it. Your final message is the report below, and the same text is each MR's description (the MR urls are only known after creation: put them in your message, not in the descriptions). Plain prose, not terse chat style.
 - **Report format** (fixed headings, fixed order; a section with nothing to say says `None`):
 
