@@ -2,9 +2,6 @@
 # repos: the ones being worked on in this workspace (`./metis pull` loops over them).
 group: GroupeAdnenis/metis-connect
 repos:
-  - api-taxi
-  - api-hotel
-  - api-rail
   - api-aerial
   - api-dashboard
   - front-dashboard
