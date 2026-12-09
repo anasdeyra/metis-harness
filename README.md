@@ -54,6 +54,7 @@ Requires `bash`, `node`, `tmux` >= 3.2 and `ss`.
 | `./metis repos` | List every repo of the GitLab group (via `glab`) and mark the ones listed in `repos.yaml`. |
 | `./metis clone [repo...] [--dry-run]` | Clone the repos listed in `repos.yaml` (or only the named ones) that are missing from the workspace, using `glab` and the `group:` of `repos.yaml`. Skips repos already cloned; runs `npm ci` (or `npm install`) in each new clone. |
 | `./metis pull [repo...] [--dry-run]` | Merge `origin/development` into the current branch of each repo listed in `repos.yaml` (or the named ones) to keep feature branches up to date. Fast-forwards when on `development`; skips repos with uncommitted changes; leaves conflicts in place to resolve. |
+| `./metis checkout <branch> [repo...] [--dry-run]` | Check out `<branch>` in each repo listed in `repos.yaml` (or the named ones). If the branch is missing in a repo, asks whether to create it, use `development`, or skip. Skips repos with uncommitted changes. |
 
 **The dev session** is a single tmux window: the APIs side by side on top, the fronts as a thin strip below, each pane labelled with its repo name. Every pane runs `npm run dev` with the Node version active in your shell, and drops to an interactive shell in the service folder when the server exits. Before starting, `dev` checks that the sub-repos are cloned with `node_modules` installed and that the ports are free. If the session already exists you are asked whether to attach or restart. Tmux settings are scoped to the `metis` session; nothing global is changed.
 

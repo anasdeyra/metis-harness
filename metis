@@ -151,6 +151,12 @@ Repositories
                         fast-forwards. Repos with uncommitted changes to tracked
                         files are skipped; on conflicts the merge is left in
                         progress for you to resolve.
+  checkout <branch> [repo...] [--dry-run]
+                        Check out <branch> in each repo listed in repos.yaml (or only
+                        the named ones). A branch that exists locally or on origin
+                        is checked out; otherwise you are asked to create it from
+                        the current HEAD, fall back to development, or skip. Repos
+                        with uncommitted changes to tracked files are skipped.
 
 Options:  -h, --help
 EOF
@@ -677,6 +683,64 @@ cmd_pull() {
   fi
 }
 
+# --- checkout -----------------------------------------------------------------
+
+checkout_repo() {
+  local repo=$1 target=$2 ans
+
+  [[ -d $repo/.git ]] || { warn "$repo: not cloned, skipping"; return 1; }
+  if [[ -n $(git -C "$repo" status --porcelain --untracked-files=no) ]]; then
+    warn "$repo: uncommitted changes, skipping (commit or stash them first)"
+    return 1
+  fi
+  if (( ! DRY_RUN )); then
+    git -C "$repo" fetch --quiet origin || warn "$repo: fetch failed, using local refs"
+  fi
+
+  if git -C "$repo" show-ref --verify --quiet "refs/heads/$target" \
+     || git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$target"; then
+    run git -C "$repo" checkout "$target" && ok "$repo: on '$target'"
+    return
+  fi
+
+  if (( DRY_RUN )); then
+    info "$repo: '$target' not found; would ask to create it or use development"
+    return 0
+  fi
+  if [[ ! -t 0 || ! -t 1 ]]; then
+    warn "$repo: '$target' not found and no terminal to ask, skipping"
+    return 1
+  fi
+  read -rp "$repo: branch '$target' does not exist. [c]reate from $(git -C "$repo" branch --show-current) / [d]evelopment / [s]kip? " ans
+  case $ans in
+    c|C) git -C "$repo" checkout -b "$target" && ok "$repo: created '$target'" ;;
+    d|D) git -C "$repo" checkout development && ok "$repo: on 'development'" ;;
+    *)   warn "$repo: skipped"; return 1 ;;
+  esac
+}
+
+cmd_checkout() {
+  local repo failed=0 target
+  local listed=() repos=()
+  parse_flags "--dry-run" "$@"
+  (( ${#ARGS[@]} > 0 )) || die "Usage: ./metis checkout <branch> [repo...] [--dry-run]"
+  target=${ARGS[0]}
+
+  mapfile -t listed < <(worked_repos)
+  (( ${#listed[@]} > 0 )) || die "No repos listed in repos.yaml"
+
+  for repo in "${ARGS[@]:1}"; do
+    [[ " ${listed[*]} " == *" $repo "* ]] || die "'$repo' is not listed in repos.yaml (listed: ${listed[*]})"
+    repos+=("$repo")
+  done
+  (( ${#repos[@]} > 0 )) || repos=("${listed[@]}")
+
+  for repo in "${repos[@]}"; do
+    checkout_repo "$repo" "$target" || failed=$((failed + 1))
+  done
+  (( failed == 0 )) || die "$failed of ${#repos[@]} repo(s) need attention"
+}
+
 # --- main ---------------------------------------------------------------------
 
 main() {
@@ -693,6 +757,7 @@ main() {
     repos)     cmd_repos "$@" ;;
     clone)     cmd_clone "$@" ;;
     pull)      cmd_pull "$@" ;;
+    checkout)  cmd_checkout "$@" ;;
     _watch-branches) cmd_watch_branches "$@" ;;
     help|-h|--help) usage ;;
     '')        usage >&2; exit 1 ;;
