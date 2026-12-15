@@ -14,35 +14,15 @@
 | Repo | Role |
 |---|---|
 | `api-aerial` | Flight booking API (Node.js / Express) |
-| `api-car` | Car rental booking API (Node.js / Express) |
-| `api-hotel` | Hotel booking API (Node.js / Express) |
-| `api-rail` | Rail booking API (Node.js / Express) |
 | `api-dashboard` | Back-office API (Node.js / Express) |
 | `front-dashboard` | Admin dashboard UI (Nuxt 3 / Vue 3) |
 | `front-reservation` | Booking engine UI (Nuxt 3 / Vue 3) |
-| `obsidian-brain` | Shared Obsidian vault (notes, ADRs) |
 
 ### How to work here
 - Product code lives in the sub-repos. **Operate inside the relevant sub-repo directory, not in the meta-repo root.**
 - Do not commit product code into this meta-repo. The meta-repo only tracks orchestration files.
 - **Adding or toggling a sub-repo**: add or remove it under `repos:` in `repos.yaml`, then run `./metis clone [repo...]` to clone the ones that are missing (it uses `glab`, skips repos already cloned and installs the dependencies of each new clone).
-- **Finishing work**: commit, then for each repo you changed (not the untouched ones) push with `git push -u origin <branch>` (never `--force`) and open a **draft** MR with `glab mr create --draft --target-branch development --title "<issue-id>: <title>" --description "<report>" --yes`. Never mark an MR ready and never merge it. Your final message is the report below, and the same text is each MR's description (the MR urls are only known after creation: put them in your message, not in the descriptions). Plain prose, not terse chat style.
-- **Report format** (fixed headings, fixed order; a section with nothing to say says `None`):
-
-  ```markdown
-  ## Summary
-  <1-3 lines: what changed and why>
-
-  ## Changes
-  ### <repo> (branch `<branch>`, MR <url>)
-  - `<short sha>` <behaviour changed> (<key files>)
-  ### <next repo> ...
-
-  ## Skipped, risks, open questions
-  - Skipped: <what was deliberately not done, and why>
-  - Risk: <known risk or assumption>
-  - Question: <decision that needs your input>
-  ```
+- **Finishing work**: commit, then for each repo you changed (not the untouched ones) push with `git push -u origin <branch>` (never `--force`) and open a **draft** MR with `glab mr create --draft --target-branch development --title "<issue-id>: <title>" --description "<filled template>" --yes`. Never mark an MR ready and never merge it. The MR description is the GitLab template matching the work type, filled in and kept in GitLab's own headings and checkboxes: `bug_fix.md` (bug), `feature.md` (feature), `hotfix.md` (hotfix), `improvement.md` (improvement), `refactor.md` (refactor). Templates live in `.claude/skills/solve-linear-task/mr-templates/`, copies of `api-aerial/.gitlab/merge_request_templates/`. Do not drop template sections; write `None` or `n/a` where one has nothing to say. The MR URLs are only known after creation: put them in your final message, not in the descriptions. Your final message names each repo's branch and MR URL, then the Linear summary. Plain prose, not terse chat style.
 - **Keeping a feature branch current**: `./metis pull [repo...]` merges `origin/development` into the current branch of each repo listed in `repos.yaml` (fast-forwards on `development`; skips dirty repos; leaves conflicts for you to resolve). `--dry-run` previews it.
 - **Default branch**: `development`. Do not commit to `main` from this workspace.
 - **Dev servers**: `./metis dev` opens the tmux session `metis` with the dev server of every repo listed in `repos.yaml` that has one. Manage it with `./metis attach | stop | restart <aerial|car|dashboard|hotel|rail|front|admin> | status`. `./metis help` lists every command.
