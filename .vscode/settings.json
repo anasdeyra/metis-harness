@@ -1,0 +1,11 @@
+{
+  // Root .gitignore hides the sub-repos; index them anyway.
+  "search.useIgnoreFiles": false,
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.output": true,
+    "**/.nuxt": true,
+    "**/.git": true
+  }
+}

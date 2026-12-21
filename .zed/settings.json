@@ -1,0 +1,12 @@
+{
+  // Root .gitignore hides the sub-repos; index them anyway.
+  "file_finder": { "include_ignored": true },
+  "file_scan_exclusions": [
+    "**/.git",
+    "**/node_modules",
+    "**/dist",
+    "**/.output",
+    "**/.nuxt",
+    "**/.DS_Store"
+  ]
+}
